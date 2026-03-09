@@ -11,6 +11,14 @@ namespace AirportApi.Controllers
     [ApiController]
     public class FlightsController : ControllerBase
     {
+        private readonly IConnection _connection;
+
+        // Injektion via konstruktøren - det er meget lettere at teste og vedligeholde!
+        public FlightsController(IConnection connection)
+        {
+            _connection = connection;
+        }
+
         [HttpPost]
         public async Task<IActionResult> CreateFlight([FromBody] Flight flight)
         {
@@ -55,12 +63,12 @@ namespace AirportApi.Controllers
             return Ok(new { status = "Sletning sendt", flightNumber });
         }
 
-        // Hjælpemetode
+        // Hjælpemetode - nu bruger vi den delte forbindelse til at lave en kanal
         private async Task SendToQueue<T>(T data)
         {
-            var factory = new ConnectionFactory { HostName = "localhost" };
-            using var connection = await factory.CreateConnectionAsync();
-            using var channel = await connection.CreateChannelAsync();
+            // Vi opretter stadig en ny kanal (channel), da de er kortlivede per-tråd,
+            // men vi genbruger den overordnede forbindelse (_connection).
+            using var channel = await _connection.CreateChannelAsync();
 
             await channel.QueueDeclareAsync(queue: "flight_queue", 
                                             durable: false, 
